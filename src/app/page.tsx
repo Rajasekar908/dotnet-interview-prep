@@ -1,0 +1,387 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  BookOpen,
+  Bookmark,
+  CheckCircle2,
+  Flame,
+  Layers,
+  Moon,
+  Search,
+  Sparkles,
+  Sun,
+  Terminal,
+  X,
+} from "lucide-react";
+import { ALL_TOPICS, QUESTIONS } from "@/data/questions";
+import { Difficulty, LanguageMode, Topic } from "@/types/interview";
+import { useStudyProgress } from "@/hooks/useStudyProgress";
+import { QuestionCard } from "@/components/QuestionCard";
+import { FlashcardMode } from "@/components/FlashcardMode";
+import { MiddlewareVisualizer } from "@/components/visualizers/MiddlewareVisualizer";
+import { RoutingVisualizer } from "@/components/visualizers/RoutingVisualizer";
+import { DiLifetimeVisualizer } from "@/components/visualizers/DiLifetimeVisualizer";
+import { CSharpMemoryVisualizer } from "@/components/visualizers/CSharpMemoryVisualizer";
+import { OopsSolidVisualizer } from "@/components/visualizers/OopsSolidVisualizer";
+import { DesignPatternVisualizer } from "@/components/visualizers/DesignPatternVisualizer";
+
+type AppTab = "qa" | "visualizers" | "flashcards";
+type StatusFilter = "all" | "unread" | "completed" | "bookmarked";
+
+export default function HomePage() {
+  const [darkMode, setDarkMode] = useState(true);
+  const [languageMode, setLanguageMode] = useState<LanguageMode>("side-by-side");
+  const [activeTab, setActiveTab] = useState<AppTab>("qa");
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTopic, setSelectedTopic] = useState<Topic | "All">("All");
+  const [selectedDifficulty, setSelectedDifficulty] = useState<Difficulty | "All">("All");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+
+  const { progress, toggleCompleted, toggleBookmark, setConfidence } =
+    useStudyProgress();
+
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    const saved = localStorage.getItem("dotnet_prep_theme");
+    if (saved === "light") {
+      setDarkMode(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) {
+      root.classList.add("dark");
+      localStorage.setItem("dotnet_prep_theme", "dark");
+    } else {
+      root.classList.remove("dark");
+      localStorage.setItem("dotnet_prep_theme", "light");
+    }
+  }, [darkMode]);
+
+  const filteredQuestions = useMemo(() => {
+    const qLower = searchQuery.trim().toLowerCase();
+    return QUESTIONS.filter((q) => {
+      if (selectedTopic !== "All" && q.topic !== selectedTopic) return false;
+      if (selectedDifficulty !== "All" && q.difficulty !== selectedDifficulty)
+        return false;
+
+      const isCompleted = progress.completedIds.includes(q.id);
+      const isBookmarked = progress.bookmarkedIds.includes(q.id);
+
+      if (statusFilter === "completed" && !isCompleted) return false;
+      if (statusFilter === "unread" && isCompleted) return false;
+      if (statusFilter === "bookmarked" && !isBookmarked) return false;
+
+      if (!qLower) return true;
+      return (
+        q.title.toLowerCase().includes(qLower) ||
+        q.questionEn.toLowerCase().includes(qLower) ||
+        q.questionTanglish.toLowerCase().includes(qLower) ||
+        q.answerEn.toLowerCase().includes(qLower) ||
+        q.answerTanglish.toLowerCase().includes(qLower) ||
+        q.topic.toLowerCase().includes(qLower)
+      );
+    });
+  }, [
+    searchQuery,
+    selectedTopic,
+    selectedDifficulty,
+    statusFilter,
+    progress.completedIds,
+    progress.bookmarkedIds,
+  ]);
+
+  const completionPct = Math.round(
+    (progress.completedIds.length / QUESTIONS.length) * 100
+  );
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          {/* Brand */}
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+              <Terminal className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white">
+                .NET Core Interview Prep
+              </h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                English + Tanglish &bull; Interactive Visualizers
+              </p>
+            </div>
+          </div>
+
+          {/* Right Controls: Global Language Toggle + Theme */}
+          <div className="flex items-center gap-2.5">
+            <div
+              className="inline-flex rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-0.5 text-xs"
+              role="group"
+              aria-label="Global language mode"
+            >
+              {(
+                [
+                  { id: "en", label: "English" },
+                  { id: "tanglish", label: "Tanglish" },
+                  { id: "side-by-side", label: "Side-by-Side" },
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setLanguageMode(mode.id)}
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition-colors ${
+                    languageMode === mode.id
+                      ? "bg-white dark:bg-slate-800 text-violet-600 dark:text-violet-300 shadow-sm font-semibold"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDarkMode((p) => !p)}
+              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              aria-label="Toggle dark/light mode"
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Sub-nav: Mode Tabs + Progress Stats */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setActiveTab("qa")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${
+                activeTab === "qa"
+                  ? "bg-violet-600 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Q&amp;A Bank ({QUESTIONS.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("visualizers")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${
+                activeTab === "visualizers"
+                  ? "bg-violet-600 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Visualizers Lab (6)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("flashcards")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${
+                activeTab === "flashcards"
+                  ? "bg-violet-600 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Flashcard Mock</span>
+            </button>
+          </div>
+
+          {/* Progress Summary */}
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 rounded-xl">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+              <span className="font-semibold">
+                {progress.completedIds.length}/{QUESTIONS.length}
+              </span>
+              <div className="w-16 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-500 transition-all"
+                  style={{ width: `${completionPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 rounded-xl">
+              <Bookmark className="w-3.5 h-3.5 text-amber-500" />
+              <span className="font-semibold">{progress.bookmarkedIds.length}</span>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 rounded-xl">
+              <Flame className="w-3.5 h-3.5 text-orange-500" />
+              <span className="font-semibold">{progress.streakDays}d streak</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        {activeTab === "visualizers" ? (
+          <div className="space-y-8">
+            <div className="rounded-2xl border border-violet-500/25 bg-violet-500/5 p-4 sm:p-5">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                Interactive .NET Core Visualizers Lab
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
+                Step through request lifecycles, route matching, and DI container lifetimes with synchronized C# line highlighting and English/Tanglish captions.
+              </p>
+            </div>
+
+            <MiddlewareVisualizer languageMode={languageMode} />
+            <RoutingVisualizer languageMode={languageMode} />
+            <DiLifetimeVisualizer languageMode={languageMode} />
+            <CSharpMemoryVisualizer languageMode={languageMode} />
+            <OopsSolidVisualizer languageMode={languageMode} />
+            <DesignPatternVisualizer languageMode={languageMode} />
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {/* Search + Filters */}
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-3.5">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search English or Tanglish Q&A (e.g., Middleware, Captive, Kestrel, ValueTask)..."
+                    className="w-full pl-10 pr-9 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      aria-label="Clear search"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Difficulty Pills */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(["All", "Beginner", "Intermediate", "Advanced"] as const).map(
+                    (diff) => (
+                      <button
+                        key={diff}
+                        type="button"
+                        onClick={() => setSelectedDifficulty(diff)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                          selectedDifficulty === diff
+                            ? "bg-violet-600 border-violet-600 text-white"
+                            : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        {diff}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+
+              {/* Status & Topic Pills */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                  Status:
+                </span>
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "unread", label: "Unread" },
+                    { id: "completed", label: "Completed" },
+                    { id: "bookmarked", label: "Bookmarked" },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setStatusFilter(st.id)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                      statusFilter === st.id
+                        ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTopic("All")}
+                  className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                    selectedTopic === "All"
+                      ? "bg-violet-600/15 border-violet-500 text-violet-600 dark:text-violet-300"
+                      : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-400"
+                  }`}
+                >
+                  All Topics
+                </button>
+                {ALL_TOPICS.map((topic) => (
+                  <button
+                    key={topic}
+                    type="button"
+                    onClick={() => setSelectedTopic(topic)}
+                    className={`shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                      selectedTopic === topic
+                        ? "bg-violet-600/15 border-violet-500 text-violet-600 dark:text-violet-300"
+                        : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-400"
+                    }`}
+                  >
+                    {topic}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {activeTab === "qa" ? (
+              <div className="space-y-4">
+                {filteredQuestions.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-10 text-center text-sm text-slate-500">
+                    No questions match your filters. Try resetting Topic or Search.
+                  </div>
+                ) : (
+                  filteredQuestions.map((q) => (
+                    <QuestionCard
+                      key={q.id}
+                      question={q}
+                      globalLanguageMode={languageMode}
+                      isCompleted={progress.completedIds.includes(q.id)}
+                      isBookmarked={progress.bookmarkedIds.includes(q.id)}
+                      onToggleCompleted={toggleCompleted}
+                      onToggleBookmark={toggleBookmark}
+                    />
+                  ))
+                )}
+              </div>
+            ) : (
+              <FlashcardMode
+                questions={filteredQuestions}
+                languageMode={languageMode}
+                confidenceMap={progress.confidenceMap}
+                onSetConfidence={setConfidence}
+              />
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
