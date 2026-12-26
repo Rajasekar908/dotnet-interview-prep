@@ -1,4 +1,5 @@
 import { Question, Topic } from "@/types/interview";
+import { QUESTION_CUSTOM_VISUALIZERS } from "./questionVisualizers";
 
 export const ALL_TOPICS: Topic[] = [
   ".NET Core Architecture & CLR/Kestrel",
@@ -15,7 +16,7 @@ export const ALL_TOPICS: Topic[] = [
   "Design Patterns (Repository, Factory, Strategy, CQRS)",
 ];
 
-export const QUESTIONS: Question[] = [
+export const STARTER_QUESTIONS: Question[] = [
   {
     id: "q-middleware-pipeline",
     topic: "Middleware Pipeline & Short-Circuiting",
@@ -599,3 +600,8 @@ app.MapPost("/pay/{method}", async (
     visualizerId: "design-patterns",
   },
 ];
+
+export const QUESTIONS: Question[] = STARTER_QUESTIONS.map((q) => ({
+  ...q,
+  customVisualizer: q.customVisualizer ?? QUESTION_CUSTOM_VISUALIZERS[q.id],
+}));

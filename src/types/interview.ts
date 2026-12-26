@@ -26,6 +26,20 @@ export type VisualizerId =
 
 export type ConfidenceLevel = "needs-review" | "good" | "mastered";
 
+export interface VisualizerNode {
+  id: string;
+  label: string;
+  subtitle?: string;
+}
+
+export interface CustomVisualizerConfig {
+  title: string;
+  codeTitle?: string;
+  code: string;
+  nodes: VisualizerNode[];
+  steps: VisualizerStep[];
+}
+
 export interface Question {
   id: string;
   topic: Topic;
@@ -39,6 +53,8 @@ export interface Question {
   keyTakeawaysEn: string[];
   keyTakeawaysTanglish: string[];
   visualizerId?: VisualizerId;
+  customVisualizer?: CustomVisualizerConfig;
+  isCustom?: boolean;
 }
 
 export interface VisualizerStep {

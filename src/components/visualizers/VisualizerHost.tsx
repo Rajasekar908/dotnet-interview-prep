@@ -1,23 +1,39 @@
 "use client";
 
 import React from "react";
-import { LanguageMode, VisualizerId } from "@/types/interview";
+import {
+  CustomVisualizerConfig,
+  LanguageMode,
+  VisualizerId,
+} from "@/types/interview";
 import { MiddlewareVisualizer } from "./MiddlewareVisualizer";
 import { RoutingVisualizer } from "./RoutingVisualizer";
 import { DiLifetimeVisualizer } from "./DiLifetimeVisualizer";
 import { CSharpMemoryVisualizer } from "./CSharpMemoryVisualizer";
 import { OopsSolidVisualizer } from "./OopsSolidVisualizer";
 import { DesignPatternVisualizer } from "./DesignPatternVisualizer";
+import { DynamicConceptVisualizer } from "./DynamicConceptVisualizer";
 
 interface VisualizerHostProps {
-  visualizerId: VisualizerId;
+  visualizerId?: VisualizerId;
+  customVisualizer?: CustomVisualizerConfig;
   languageMode: LanguageMode;
 }
 
 export function VisualizerHost({
   visualizerId,
+  customVisualizer,
   languageMode,
 }: VisualizerHostProps) {
+  if (customVisualizer) {
+    return (
+      <DynamicConceptVisualizer
+        config={customVisualizer}
+        languageMode={languageMode}
+      />
+    );
+  }
+
   switch (visualizerId) {
     case "middleware":
       return <MiddlewareVisualizer languageMode={languageMode} />;

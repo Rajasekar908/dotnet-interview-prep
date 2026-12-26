@@ -39,7 +39,8 @@ export function QuestionCard({
   onToggleBookmark,
 }: QuestionCardProps) {
   const [localLang, setLocalLang] = useState<LanguageMode>(globalLanguageMode);
-  const [expanded, setExpanded] = useState(question.visualizerId !== undefined);
+  const hasVisualizer = Boolean(question.visualizerId || question.customVisualizer);
+  const [expanded, setExpanded] = useState(hasVisualizer);
   const [showVisualizer, setShowVisualizer] = useState(
     question.id === "q-middleware-pipeline" || question.id === "q-endpoint-routing"
   );
@@ -99,7 +100,7 @@ export function QuestionCard({
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
               {question.topic}
             </span>
-            {question.visualizerId && (
+            {hasVisualizer && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/30">
                 <Sparkles className="w-3 h-3" /> Interactive Visualizer
               </span>
@@ -207,7 +208,7 @@ export function QuestionCard({
             )}
           </button>
 
-          {question.visualizerId && (
+          {hasVisualizer && (
             <button
               type="button"
               onClick={() => {
@@ -314,15 +315,16 @@ export function QuestionCard({
           </div>
 
           {/* Interactive Visualizer (if linked & toggled) */}
-          {question.visualizerId && showVisualizer && (
+          {hasVisualizer && showVisualizer && (
             <VisualizerHost
               visualizerId={question.visualizerId}
+              customVisualizer={question.customVisualizer}
               languageMode={localLang}
             />
           )}
 
           {/* C# Code Snippet (shown when visualizer isn't open or for non-visualizer questions) */}
-          {(!question.visualizerId || !showVisualizer) && (
+          {(!hasVisualizer || !showVisualizer) && (
             <CodeBlock code={question.codeSnippet} title="Example.cs" />
           )}
         </div>
