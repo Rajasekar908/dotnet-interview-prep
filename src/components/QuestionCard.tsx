@@ -10,6 +10,7 @@ import {
   Lightbulb,
   Volume2,
   Square,
+  Trash2,
 } from "lucide-react";
 import { LanguageMode, Question } from "@/types/interview";
 import { CodeBlock } from "./CodeBlock";
@@ -23,20 +24,26 @@ import {
 
 interface QuestionCardProps {
   question: Question;
+  questionNumber: number;
   globalLanguageMode: LanguageMode;
   isCompleted: boolean;
   isBookmarked: boolean;
+  canDelete?: boolean;
   onToggleCompleted: (id: string) => void;
   onToggleBookmark: (id: string) => void;
+  onDelete?: (id: string) => void;
 }
 
 export function QuestionCard({
   question,
+  questionNumber,
   globalLanguageMode,
   isCompleted,
   isBookmarked,
+  canDelete = false,
   onToggleCompleted,
   onToggleBookmark,
+  onDelete,
 }: QuestionCardProps) {
   const [localLang, setLocalLang] = useState<LanguageMode>(globalLanguageMode);
   const hasVisualizer = Boolean(question.visualizerId || question.customVisualizer);
@@ -159,12 +166,27 @@ export function QuestionCard({
             >
               <CheckCircle2 className="w-4 h-4" />
             </button>
+
+            {canDelete && onDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(question.id)}
+                className="p-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-colors"
+                title="Delete question (Admin)"
+                aria-label="Delete question"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
         {/* Title & Question Prompt */}
-        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-50 mb-2">
-          {question.title}
+        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-50 mb-2 flex items-start gap-2">
+          <span className="shrink-0 px-2 py-0.5 rounded-lg bg-violet-600/15 text-violet-600 dark:text-violet-300 font-mono text-xs sm:text-sm">
+            #{String(questionNumber).padStart(2, "0")}
+          </span>
+          <span>{question.title}</span>
         </h3>
 
         {localLang === "en" && (

@@ -9,6 +9,7 @@ import { buildFallbackQuestion } from "@/utils/questionGenerator";
 interface AddQuestionModalProps {
   isOpen: boolean;
   currentCount: number;
+  userRole: "admin" | "user";
   onClose: () => void;
   onAddQuestion: (question: Question) => void;
 }
@@ -16,6 +17,7 @@ interface AddQuestionModalProps {
 export function AddQuestionModal({
   isOpen,
   currentCount,
+  userRole,
   onClose,
   onAddQuestion,
 }: AddQuestionModalProps) {
@@ -250,7 +252,11 @@ export function AddQuestionModal({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold shadow-sm"
           >
             <Plus className="w-4 h-4" />
-            <span>Add to Queue ({currentCount + 1})</span>
+            <span>
+              {userRole === "admin"
+                ? `Add to Queue (${currentCount + 1})`
+                : "Submit for Admin Approval"}
+            </span>
           </button>
         </div>
       </div>

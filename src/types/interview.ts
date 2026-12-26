@@ -26,6 +26,8 @@ export type VisualizerId =
 
 export type ConfidenceLevel = "needs-review" | "good" | "mastered";
 
+export type UserRole = "admin" | "user";
+
 export interface VisualizerNode {
   id: string;
   label: string;
@@ -55,6 +57,8 @@ export interface Question {
   visualizerId?: VisualizerId;
   customVisualizer?: CustomVisualizerConfig;
   isCustom?: boolean;
+  approvalStatus?: "approved" | "pending";
+  submittedBy?: UserRole;
 }
 
 export interface VisualizerStep {

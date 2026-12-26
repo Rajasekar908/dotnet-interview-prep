@@ -5,33 +5,52 @@ import {
   BookOpen,
   Bookmark,
   CheckCircle2,
+  Clock,
   Flame,
   Layers,
+  LogOut,
   Moon,
   Plus,
   Search,
+  ShieldCheck,
   Sparkles,
   Sun,
   Terminal,
+  Trash2,
+  User,
   X,
 } from "lucide-react";
 import { ALL_TOPICS, QUESTIONS } from "@/data/questions";
-import { Difficulty, LanguageMode, Question, Topic } from "@/types/interview";
+import {
+  Difficulty,
+  LanguageMode,
+  Question,
+  Topic,
+  UserRole,
+} from "@/types/interview";
 import { useStudyProgress } from "@/hooks/useStudyProgress";
 import { QuestionCard } from "@/components/QuestionCard";
 import { FlashcardMode } from "@/components/FlashcardMode";
 import { VisualizerHost } from "@/components/visualizers/VisualizerHost";
 import { AddQuestionModal } from "@/components/AddQuestionModal";
+import { LoginPage } from "@/components/LoginPage";
 
 type AppTab = "qa" | "visualizers" | "flashcards";
 type StatusFilter = "all" | "unread" | "completed" | "bookmarked";
 const CUSTOM_QUESTIONS_KEY = "dotnet_custom_questions_v1";
+const PENDING_QUESTIONS_KEY = "dotnet_pending_questions_v1";
+const DELETED_IDS_KEY = "dotnet_deleted_question_ids_v1";
+const AUTH_ROLE_KEY = "dotnet_auth_role_v1";
 
 export default function HomePage() {
+  const [authRole, setAuthRole] = useState<UserRole | null>(null);
+  const [authHydrated, setAuthHydrated] = useState(false);
   const [darkMode, setDarkMode] = useState(true);
   const [languageMode, setLanguageMode] = useState<LanguageMode>("side-by-side");
   const [activeTab, setActiveTab] = useState<AppTab>("qa");
   const [customQuestions, setCustomQuestions] = useState<Question[]>([]);
+  const [pendingQuestions, setPendingQuestions] = useState<Question[]>([]);
+  const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -49,31 +68,160 @@ export default function HomePage() {
       setDarkMode(false);
     }
     try {
+      const savedRole = localStorage.getItem(AUTH_ROLE_KEY) as UserRole | null;
+      if (savedRole === "admin" || savedRole === "user") {
+        setAuthRole(savedRole);
+      }
       const rawCustom = localStorage.getItem(CUSTOM_QUESTIONS_KEY);
       if (rawCustom) {
         setCustomQuestions(JSON.parse(rawCustom) as Question[]);
       }
+      const rawPending = localStorage.getItem(PENDING_QUESTIONS_KEY);
+      if (rawPending) {
+        setPendingQuestions(JSON.parse(rawPending) as Question[]);
+      }
+      const rawDeleted = localStorage.getItem(DELETED_IDS_KEY);
+      if (rawDeleted) {
+        setDeletedIds(JSON.parse(rawDeleted) as string[]);
+      }
     } catch {
       // Ignore storage errors
+    } finally {
+      setAuthHydrated(true);
     }
   }, []);
 
+  const handleLogin = (role: UserRole) => {
+    setAuthRole(role);
+    try {
+      localStorage.setItem(AUTH_ROLE_KEY, role);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleLogout = () => {
+    setAuthRole(null);
+    try {
+      localStorage.removeItem(AUTH_ROLE_KEY);
+    } catch {
+      // Ignore
+    }
+  };
+
   const handleAddQuestion = (newQ: Question) => {
+    if (authRole === "admin") {
+      const approvedQ: Question = {
+        ...newQ,
+        approvalStatus: "approved",
+        submittedBy: "admin",
+      };
+      setCustomQuestions((prev) => {
+        const updated = [...prev, approvedQ];
+        try {
+          localStorage.setItem(CUSTOM_QUESTIONS_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore
+        }
+        return updated;
+      });
+    } else {
+      const pendingQ: Question = {
+        ...newQ,
+        approvalStatus: "pending",
+        submittedBy: "user",
+      };
+      setPendingQuestions((prev) => {
+        const updated = [...prev, pendingQ];
+        try {
+          localStorage.setItem(PENDING_QUESTIONS_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore
+        }
+        return updated;
+      });
+    }
+  };
+
+  const handleApprovePending = (id: string) => {
+    if (authRole !== "admin") return;
+    const target = pendingQuestions.find((q) => q.id === id);
+    if (!target) return;
+
+    const approvedQ: Question = { ...target, approvalStatus: "approved" };
     setCustomQuestions((prev) => {
-      const updated = [...prev, newQ];
+      const updated = [...prev, approvedQ];
       try {
         localStorage.setItem(CUSTOM_QUESTIONS_KEY, JSON.stringify(updated));
       } catch {
-        // Ignore storage errors
+        // Ignore
+      }
+      return updated;
+    });
+    setPendingQuestions((prev) => {
+      const updated = prev.filter((q) => q.id !== id);
+      try {
+        localStorage.setItem(PENDING_QUESTIONS_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore
       }
       return updated;
     });
   };
 
+  const handleRejectPending = (id: string) => {
+    if (authRole !== "admin") return;
+    setPendingQuestions((prev) => {
+      const updated = prev.filter((q) => q.id !== id);
+      try {
+        localStorage.setItem(PENDING_QUESTIONS_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore
+      }
+      return updated;
+    });
+  };
+
+  const handleDeleteQuestion = (id: string) => {
+    if (authRole !== "admin") return;
+    if (customQuestions.some((q) => q.id === id)) {
+      setCustomQuestions((prev) => {
+        const updated = prev.filter((q) => q.id !== id);
+        try {
+          localStorage.setItem(CUSTOM_QUESTIONS_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore
+        }
+        return updated;
+      });
+    } else {
+      setDeletedIds((prev) => {
+        const updated = [...prev, id];
+        try {
+          localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(updated));
+        } catch {
+          // Ignore
+        }
+        return updated;
+      });
+    }
+  };
+
   const allQuestions = useMemo(
-    () => [...QUESTIONS, ...customQuestions],
-    [customQuestions]
+    () =>
+      [...QUESTIONS, ...customQuestions].filter(
+        (q) => !deletedIds.includes(q.id)
+      ),
+    [customQuestions, deletedIds]
   );
+
+  const questionNumberMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    allQuestions.forEach((q, idx) => {
+      map[q.id] = idx + 1;
+    });
+    return map;
+  }, [allQuestions]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -120,9 +268,18 @@ export default function HomePage() {
     progress.bookmarkedIds,
   ]);
 
-  const completionPct = Math.round(
-    (progress.completedIds.length / allQuestions.length) * 100
-  );
+  const completionPct =
+    allQuestions.length > 0
+      ? Math.round((progress.completedIds.length / allQuestions.length) * 100)
+      : 0;
+
+  if (!authHydrated) {
+    return null;
+  }
+
+  if (!authRole) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -181,6 +338,24 @@ export default function HomePage() {
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
+
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 text-xs font-semibold">
+              {authRole === "admin" ? (
+                <ShieldCheck className="w-3.5 h-3.5 text-violet-500" />
+              ) : (
+                <User className="w-3.5 h-3.5 text-sky-500" />
+              )}
+              <span className="capitalize">{authRole}</span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="ml-1 text-slate-400 hover:text-rose-500 transition-colors"
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -412,6 +587,66 @@ export default function HomePage() {
 
             {activeTab === "qa" ? (
               <div className="space-y-4">
+                {/* Pending Approval Queue */}
+                {pendingQuestions.length > 0 && (
+                  <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300">
+                        <Clock className="w-4 h-4" />
+                        <span>
+                          {authRole === "admin"
+                            ? `Pending User Submissions (${pendingQuestions.length} awaiting approval)`
+                            : `Your Submitted Questions (${pendingQuestions.length} waiting for admin approval)`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {pendingQuestions.map((pq) => (
+                        <div
+                          key={pq.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-white dark:bg-slate-900 px-3.5 py-2.5"
+                        >
+                          <div>
+                            <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100">
+                              {pq.title}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {pq.topic} &bull; {pq.difficulty}
+                            </div>
+                          </div>
+
+                          {authRole === "admin" ? (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleApprovePending(pq.id)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Approve</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRejectPending(pq.id)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 text-xs font-semibold"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Reject</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                              <Clock className="w-3 h-3" />
+                              Waiting for Admin Approval
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {filteredQuestions.length === 0 ? (
                   <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-10 text-center text-sm text-slate-500">
                     No questions match your filters. Try resetting Topic or Search.
@@ -421,11 +656,14 @@ export default function HomePage() {
                     <QuestionCard
                       key={q.id}
                       question={q}
+                      questionNumber={questionNumberMap[q.id] ?? 1}
                       globalLanguageMode={languageMode}
                       isCompleted={progress.completedIds.includes(q.id)}
                       isBookmarked={progress.bookmarkedIds.includes(q.id)}
+                      canDelete={authRole === "admin"}
                       onToggleCompleted={toggleCompleted}
                       onToggleBookmark={toggleBookmark}
+                      onDelete={handleDeleteQuestion}
                     />
                   ))
                 )}
@@ -445,6 +683,7 @@ export default function HomePage() {
       <AddQuestionModal
         isOpen={isAddModalOpen}
         currentCount={allQuestions.length}
+        userRole={authRole}
         onClose={() => setIsAddModalOpen(false)}
         onAddQuestion={handleAddQuestion}
       />
