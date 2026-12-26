@@ -11,6 +11,7 @@ import {
   LogOut,
   Moon,
   Plus,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -185,6 +186,16 @@ export default function HomePage() {
       }
       return updated;
     });
+  };
+
+  const handleRestoreDeleted = () => {
+    if (authRole !== "admin") return;
+    setDeletedIds([]);
+    try {
+      localStorage.removeItem(DELETED_IDS_KEY);
+    } catch {
+      // Ignore
+    }
   };
 
   const handleConfirmDelete = () => {
@@ -417,6 +428,18 @@ export default function HomePage() {
 
           {/* Progress Summary + Add Question */}
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            {authRole === "admin" && deletedIds.length > 0 && (
+              <button
+                type="button"
+                onClick={handleRestoreDeleted}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-semibold transition-colors"
+                title="Restore deleted built-in questions"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restore Deleted ({deletedIds.length})</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsAddModalOpen(true)}
